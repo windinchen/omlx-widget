@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1180px; }
+  body {
+    font-family:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% 10%, rgba(88,86,214,.45), transparent 60%),
+      radial-gradient(800px 600px at 85% 90%, rgba(255,120,90,.28), transparent 60%),
+      radial-gradient(700px 500px at 80% 15%, rgba(40,160,190,.30), transparent 60%),
+      linear-gradient(140deg,#141a30 0%,#241d3a 45%,#101623 100%);
+    padding:34px 40px 40px;
+    color:#fff;
+  }
+  h1 { font-size:17px; font-weight:700; letter-spacing:.2px; }
+  .sub { font-size:12px; opacity:.55; margin-top:6px; line-height:1.6; }
+  .row { display:flex; gap:56px; margin-top:28px; align-items:flex-start; }
+  .col { display:flex; flex-direction:column; gap:12px; }
+  .caption { font-size:12px; font-weight:600; opacity:.9; }
+  .caption small { display:block; font-weight:400; opacity:.6; margin-top:3px; line-height:1.5; }
+
+  /* ---- 卡片外壳：模拟 regularMaterial + 对比衬底 + 描边 + 辉光 ---- */
+  .card {
+    width:246px; position:relative;
+    border-radius:14px; padding:11px;
+    display:flex; flex-direction:column; gap:7px;
+    background:
+      linear-gradient(rgba(255,255,255,.085), rgba(255,255,255,.05)),
+      rgba(24,24,30,.30);
+    backdrop-filter:blur(28px) saturate(170%);
+    -webkit-backdrop-filter:blur(28px) saturate(170%);
+    border:.5px solid rgba(255,255,255,.20);
+    box-shadow:0 0 2px rgba(255,255,255,.18), 0 0 10px rgba(255,255,255,.10), 0 12px 30px rgba(0,0,0,.35);
+    overflow:hidden;
+  }
+  .card.tall { height:176px; }
+  .card.base { height:157px; }
+
+  .ink-strong { color:rgba(255,255,255,.92); text-shadow:0 0 4px rgba(255,255,255,.14); }
+  .ink-mid    { color:rgba(255,255,255,.62); }
+  .ink-faint  { color:rgba(255,255,255,.42); }
+  .green  { color:#4DCC8C; }
+  .yellow { color:#FAB840; }
+  .mono { font-variant-numeric:tabular-nums; }
+  .rounded { font-family:ui-rounded,-apple-system,"SF Pro Rounded",sans-serif; }
+
+  .header { display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; flex:none; }
+  .dot.green { background:#4DCC8C; box-shadow:0 0 5px rgba(77,204,140,.8); }
+  .dot.yellow { background:#FAB840; box-shadow:0 0 5px rgba(250,184,64,.8); }
+  .srv { font-size:11px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .srv .sep { opacity:.45; font-weight:400; }
+  .x { margin-left:auto; font-size:9px; font-weight:700; opacity:.42; }
+
+  /* 专用模型行（方案 B） */
+  .modelrow { display:flex; align-items:center; gap:5px; min-width:0; margin-top:-2px; }
+  .modelrow .cube { flex:none; opacity:.62; display:flex; }
+  .modelrow .name {
+    font-size:9.5px; font-weight:500; color:rgba(255,255,255,.66);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+    text-shadow:0 0 4px rgba(255,255,255,.12);
+  }
+  .modelrow .count { margin-left:auto; font-size:8.5px; color:rgba(255,255,255,.42); flex:none; }
+  .modelrow.loading .cube, .modelrow.loading .name { color:#FAB840; opacity:.95; }
+  .modelrow.loading .name { font-weight:600; }
+
+  .speed { display:flex; align-items:baseline; gap:4px; }
+  .speed .num { font-size:26px; font-weight:700; line-height:1.05; }
+  .speed .unit { font-size:10px; font-weight:500; }
+  .speed .kind { margin-left:auto; font-size:10px; font-weight:600; }
+
+  .chart { height:22px; }
+  .legend { display:flex; align-items:center; gap:6px; height:12px; font-size:9px; font-weight:600; color:rgba(255,255,255,.62); }
+  .legend .cdot { width:4px; height:4px; border-radius:50%; }
+  .legend .t { font-size:8px; font-weight:500; color:rgba(255,255,255,.42); }
+
+  .foot { display:flex; justify-content:space-between; font-size:9px; color:rgba(255,255,255,.42); }
+  .gpuline { display:flex; align-items:center; gap:5px; font-size:9px; color:rgba(255,255,255,.42); }
+  .track { flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .fill { height:100%; border-radius:2px; }
+</style>
+</head>
+<body>
+  <h1>桌面浮窗 · 显示正在使用的模型（效果图）</h1>
+  <div class="sub">照现有卡片规范绘制：246pt 宽、regularMaterial 半透明底、状态色板与字号层级不变。<br>表头与速度行三种浮窗样式（速度曲线 / 横向柱状 / 竖向仪表）共用，模型名放在哪都能通用。</div>
+
+  <div class="row">
+
+    <!-- ============ 方案 A：表头拼接 ============ -->
+    <div class="col">
+      <div class="card base">
+        <div class="header">
+          <div class="dot green"></div>
+          <div class="srv ink-strong">oMLX<span class="sep"> · </span>Qwen3-30B-A3B</div>
+          <div class="x">✕</div>
+        </div>
+        <div class="speed">
+          <span class="num rounded green mono">81.0</span>
+          <span class="unit ink-mid">t/s</span>
+          <span class="kind green">推理中</span>
+        </div>
+        <svg class="chart" width="224" height="22" viewBox="0 0 224 22" fill="none">
+          <path d="M0 14 C 20 13, 30 8, 50 8 S 80 12, 100 10 S 140 6, 165 7 S 200 9, 220 8" stroke="#4FC2F7" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="8" r="2" fill="#4FC2F7"/>
+          <path d="M0 18 C 25 17.5, 40 15, 70 15.5 S 120 17, 150 14 S 195 15.5, 220 13.5" stroke="#FFC43D" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="13.5" r="2" fill="#FFC43D"/>
+          <path d="M0 20 C 30 19.8, 60 18.5, 95 19 S 160 17.5, 220 18" stroke="#FF7BAB" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="18" r="2" fill="#FF7BAB"/>
+        </svg>
+        <div class="legend mono">
+          <span class="cdot" style="background:#4FC2F7"></span>81.0
+          <span class="cdot" style="background:#FFC43D"></span>14.4
+          <span class="cdot" style="background:#FF7BAB"></span>12.4
+          <span class="t">t/s</span>
+        </div>
+        <div class="foot mono"><span>184 / 248 GB</span><span>1.2M tok</span></div>
+        <div class="gpuline mono">
+          <span class="track"><span class="fill" style="width:62%;background:#5FCC7C"></span></span>
+          <span>GPU 62% 62°</span>
+        </div>
+      </div>
+      <div class="caption">方案 A · 表头拼接<small>零新增高度，模型名跟服务器名并排；<br>名字长时会被省略号截断。</small></div>
+    </div>
+
+    <!-- ============ 方案 B：专用模型行（推荐） ============ -->
+    <div class="col">
+      <div class="card tall">
+        <div class="header">
+          <div class="dot green"></div>
+          <div class="srv ink-strong">oMLX</div>
+          <div class="x">✕</div>
+        </div>
+        <div class="modelrow">
+          <span class="cube"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+          <span class="name">Qwen3-30B-A3B-Instruct-4bit</span>
+          <span class="count mono">3 个已加载</span>
+        </div>
+        <div class="speed">
+          <span class="num rounded green mono">81.0</span>
+          <span class="unit ink-mid">t/s</span>
+          <span class="kind green">推理中</span>
+        </div>
+        <svg class="chart" width="224" height="22" viewBox="0 0 224 22" fill="none">
+          <path d="M0 14 C 20 13, 30 8, 50 8 S 80 12, 100 10 S 140 6, 165 7 S 200 9, 220 8" stroke="#4FC2F7" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="8" r="2" fill="#4FC2F7"/>
+          <path d="M0 18 C 25 17.5, 40 15, 70 15.5 S 120 17, 150 14 S 195 15.5, 220 13.5" stroke="#FFC43D" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="13.5" r="2" fill="#FFC43D"/>
+          <path d="M0 20 C 30 19.8, 60 18.5, 95 19 S 160 17.5, 220 18" stroke="#FF7BAB" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="18" r="2" fill="#FF7BAB"/>
+        </svg>
+        <div class="legend mono">
+          <span class="cdot" style="background:#4FC2F7"></span>81.0
+          <span class="cdot" style="background:#FFC43D"></span>14.4
+          <span class="cdot" style="background:#FF7BAB"></span>12.4
+          <span class="t">t/s</span>
+        </div>
+        <div class="foot mono"><span>184 / 248 GB</span><span>1.2M tok</span></div>
+        <div class="gpuline mono">
+          <span class="track"><span class="fill" style="width:62%;background:#5FCC7C"></span></span>
+          <span>GPU 62% 62°</span>
+        </div>
+      </div>
+      <div class="caption">方案 B · 专用模型行（推荐）<small>小立方体图标 + 完整模型名，右侧带已加载数；<br>卡片加高约 16pt，长名字也有地方放。</small></div>
+    </div>
+
+    <!-- ============ 方案 B · 加载 / 多模型态 ============ -->
+    <div class="col">
+      <div class="card tall">
+        <div class="header">
+          <div class="dot yellow"></div>
+          <div class="srv ink-strong">oMLX</div>
+          <div class="x">✕</div>
+        </div>
+        <div class="modelrow loading">
+          <span class="cube"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
+          <span class="name">Qwen3-Next-80B-A3B-4bit</span>
+          <span class="count mono" style="color:#FAB840;font-weight:600">加载中 62%</span>
+        </div>
+        <div class="speed">
+          <span class="num rounded ink-strong mono">—</span>
+          <span class="unit ink-mid">t/s</span>
+          <span class="kind yellow">加载中</span>
+        </div>
+        <svg class="chart" width="224" height="22" viewBox="0 0 224 22" fill="none">
+          <path d="M0 16 C 40 16, 80 16.5, 120 16 S 170 15.5, 200 14 S 214 11, 220 9" stroke="#FAB840" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="220" cy="9" r="2" fill="#FAB840"/>
+        </svg>
+        <div class="legend mono">
+          <span class="t" style="font-size:9px;font-weight:600;color:rgba(255,255,255,.62)">预填充 41% · 268 t/s</span>
+        </div>
+        <div class="foot mono"><span>197 / 248 GB</span><span>1.2M tok</span></div>
+        <div class="gpuline mono">
+          <span class="track"><span class="fill" style="width:88%;background:#F5C74D"></span></span>
+          <span>GPU 88% 74°</span>
+        </div>
+      </div>
+      <div class="caption">方案 B · 加载 / 多模型态<small>正在加载的模型用黄色点亮并带进度，<br>颜色跟随卡片状态色板（加载黄 / 推理绿）。</small></div>
+    </div>
+
+  </div>
+</body>
+</html>
