@@ -130,6 +130,24 @@ final class WidgetState: ObservableObject {
     var weekTotals: UsageTotals? { usageWeek?.totals }
     var defaultModel: String? { status?.defaultModel }
 
+    /// 卡片内模型名行的候选：正在推理的模型全部列出（两个以上时 UI 交替显示），
+    /// 谁在出 token / 预填充 / 有活动请求就算在推理；没在推理就退回加载中的，
+    /// 再退到默认模型、第一个已加载的模型。服务器离线时为空数组，整行消失
+    var modelRowNames: [String] {
+        let working = liveModels.filter {
+            !($0.generating ?? []).isEmpty
+                || !($0.prefilling ?? []).isEmpty
+                || ($0.activeRequests ?? 0) > 0
+        }
+        if !working.isEmpty { return working.map { $0.id } }
+        let loading = liveModels.first { $0.isLoading == true }?.id
+            ?? models.first { $0.isLoading == true }?.id
+        if let loading { return [loading] }
+        if let def = defaultModel, !def.isEmpty { return [def] }
+        if let first = models.first(where: { $0.loaded == true })?.id { return [first] }
+        return []
+    }
+
     var memoryFraction: Double {
         guard let used = memoryUsed, let max = memoryMax, max > 0 else { return 0 }
         return min(1, Double(used) / Double(max))

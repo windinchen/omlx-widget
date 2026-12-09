@@ -7,6 +7,9 @@ enum FloatingCardLayout {
     static let baseHeight: CGFloat = 157
     /// 竖向仪表样式多了左右两列竖表，卡片相应加高
     static let gaugeHeight: CGFloat = 185
+    /// 卡片内底部的模型名小字行（行距 7 + 一行 9.5pt 文字），卡片与窗口随之加高；
+    /// 加高部分在卡片下沿，顶边与右上角关闭区的位置不受影响
+    static let modelRowHeight: CGFloat = 19
 
     static func factor(_ fontScale: Double) -> CGFloat {
         CGFloat(min(1.4, max(0.8, fontScale)))
@@ -15,7 +18,10 @@ enum FloatingCardLayout {
     static func size(fontScale: Double, style: CardStyle = .curves) -> NSSize {
         let factor = factor(fontScale)
         let base = style == .gauge ? gaugeHeight : baseHeight
-        return NSSize(width: (baseWidth * factor).rounded(), height: (base * factor).rounded())
+        return NSSize(
+            width: (baseWidth * factor).rounded(),
+            height: ((base + modelRowHeight) * factor).rounded()
+        )
     }
 
     /// 竖表那一列的高度，不含卡片内边距
@@ -77,13 +83,49 @@ struct FloatingCardView: View {
     }
 
     var body: some View {
-        cardChrome {
-            if prefs.cardStyle == .gauge {
-                dashboardRows
-            } else {
-                classicRows
+        VStack(spacing: 0) {
+            cardChrome {
+                VStack(alignment: .leading, spacing: (7 * fontScale).rounded()) {
+                    if prefs.cardStyle == .gauge {
+                        dashboardRows
+                    } else {
+                        classicRows
+                    }
+                    // 卡片内最后一行：正在用的模型名。表头的宽度被状态点、服务器名和
+                    // 关闭按钮分掉，长模型名老是被截断；独立一行整宽都是它的。
+                    // 多个模型同时在推理时按 2.5 秒交替显示（淡入淡出换名）；
+                    // 离线没有模型时这一行整个消失，卡片缩回原高度、不留空位
+                    if !state.modelRowNames.isEmpty {
+                        TimelineView(.periodic(from: .now, by: 2.5)) { context in
+                            let names = state.modelRowNames
+                            let index = names.count > 1
+                                ? Int(context.date.timeIntervalSinceReferenceDate / 2.5) % names.count
+                                : 0
+                            HStack(spacing: 4) {
+                                Image(systemName: "cube")
+                                    .font(cardFont(8))
+                                    .foregroundStyle(inkFaint)
+                                Text(names[index])
+                                    .font(cardFont(9.5, weight: .medium))
+                                    // 推理绿：跟速度数字、忙碌状态点同一个颜色，
+                                    // 亮度档位照常跟随「字色亮度」校准
+                                    .foregroundStyle(Vivid.apply(Palette.kind(.busy), level: level))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                                    .id(names[index])
+                                    .transition(.opacity)
+                                    .animation(.easeInOut(duration: 0.3), value: names[index])
+                                Spacer(minLength: 0)
+                            }
+                        }
+                    }
+                }
             }
+            // 模型行为空时卡片比窗口矮，下面的空白透明；内容整体贴顶，
+            // 卡片顶边不随窗口加高下移，右上角关闭命中区也始终锚在窗口顶边
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     /// 两种样式共用的卡片外壳：底色、辉光、描边和预填充涨水只画一份
@@ -135,11 +177,13 @@ struct FloatingCardView: View {
                 ? TaskSpeedBars.height(rows: liveTasks.count, scale: fontScale)
                 : (22 * fontScale).rounded())
 
-            // 预填充时这一行换成蓝色进度文案（整张卡片本身就是进度条），高度固定，卡片不会跳动或裁切
+            // 预填充时这一行换成蓝色进度文案（整张卡片本身就是进度条）。
+            // 文案字号比图例 / 内存条大，这一行随预填充状态加高到 16；
+            // 其余时候保持原高度，卡片不跳动也不裁切
             Group {
                 if state.isPrefilling {
                     Text(prefillBadge())
-                        .font(cardFont(9, weight: .semibold).monospacedDigit())
+                        .font(cardFont(12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(prefillTint)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,7 +193,7 @@ struct FloatingCardView: View {
                     GaugeBar(fraction: state.memoryFraction, markers: [0.85, 0.95], height: 4 * fontScale, intensity: level)
                 }
             }
-            .frame(height: (12 * fontScale).rounded())
+            .frame(height: ((state.isPrefilling ? 16 : 12) * fontScale).rounded())
 
             HStack {
                 Text("\(Fmt.compactBytes(state.memoryUsed)) / \(Fmt.compactBytes(state.memoryMax))")
@@ -221,7 +265,7 @@ struct FloatingCardView: View {
             Group {
                 if state.isPrefilling {
                     Text(prefillBadge())
-                        .font(cardFont(9, weight: .semibold).monospacedDigit())
+                        .font(cardFont(12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(prefillTint)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .center)
