@@ -123,7 +123,7 @@ enum CardStyle: String, CaseIterable, Identifiable, Codable {
 }
 
 /// 局域网那一路的默认端口：7979 是 oMLX 自己的，往上挑一个不常被人占的；
-/// 真被占了 LanServer 会自己往上找，设置页显示实际监听到的端口
+/// 真被占了 LanServer 会自己往上找，局域网页面里显示实际监听到的端口
 enum LanDefaults {
     static let port = 7999
 }
